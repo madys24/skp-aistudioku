@@ -1,13 +1,12 @@
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 // Allow up to 20mb JSON body for base64-encoded Surat Tugas PDF/image attachments
 app.use(express.json({ limit: "20mb" }));
@@ -472,9 +471,20 @@ ATURAN UTAMA:
   }
 });
 
+// Health check endpoint
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true, status: "ready" });
+});
+
+// Return JSON 404 for unknown API routes instead of falling through to SPA HTML
+app.all("/api/*", (_req, res) => {
+  res.status(404).json({ error: "Endpoint API tidak ditemukan di server ini." });
+});
+
 // Serve frontend assets via Vite during development, or static build in production
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",

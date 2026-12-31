@@ -444,6 +444,11 @@ export default function App() {
       }
 
       if (!response.ok) {
+        if (response.status === 404) {
+          throw new Error(
+            "Layanan penyusun laporan AI (server) tidak ditemukan (404). Jika Anda membuka tautan pratinjau/berbagi lama, silakan muat ulang halaman atau buka dari alamat aplikasi terbaru."
+          );
+        }
         if (response.status === 413) {
           throw new Error(reportJson?.error || "Ukuran berkas lampiran Surat Tugas terlalu besar. Coba gunakan berkas di bawah 4 MB.");
         }
