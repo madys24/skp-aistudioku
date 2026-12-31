@@ -24,7 +24,9 @@ import {
   FileUp,
   Paperclip,
   Sun,
-  Moon
+  Moon,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { ReportData, PhotoAttachment, GenerationInput, SuratTugasAttachment } from "./types";
 import { JOB_TEMPLATES, JobTemplate } from "./data/templates";
@@ -111,11 +113,72 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [isCompressingPhotos, setIsCompressingPhotos] = useState(false);
   const [isProcessingSuratTugas, setIsProcessingSuratTugas] = useState(false);
+  const [isSuratTugasOpen, setIsSuratTugasOpen] = useState(false);
   const [suratTugasError, setSuratTugasError] = useState<string | null>(null);
   const [lastPdfInfo, setLastPdfInfo] = useState<{ fileSizeBytes: number; pageCount: number } | null>(null);
 
   // PKH Interactive Options State
   const [activePkhRhkId, setActivePkhRhkId] = useState<number | null>(null);
+
+  // Saved input history for quick reuse (Tempat Pelaksanaan & Pihak yang Terlibat)
+  const MAX_HISTORY_ITEMS = 12;
+  const loadHistoryList = (key: string): string[] => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, MAX_HISTORY_ITEMS)
+        : [];
+    } catch {
+      return [];
+    }
+  };
+  const [tempatHistory, setTempatHistory] = useState<string[]>(() => loadHistoryList("pkh_history_tempat"));
+  const [pihakHistory, setPihakHistory] = useState<string[]>(() => loadHistoryList("pkh_history_pihak"));
+
+  const saveFieldHistory = (tempat: string, pihak: string) => {
+    const cleanTempat = tempat.trim();
+    const cleanPihak = pihak.trim();
+
+    if (cleanTempat) {
+      setTempatHistory((prev) => {
+        const next = [
+          cleanTempat,
+          ...prev.filter((item) => item.toLowerCase() !== cleanTempat.toLowerCase()),
+        ].slice(0, MAX_HISTORY_ITEMS);
+        try {
+          localStorage.setItem("pkh_history_tempat", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    }
+
+    if (cleanPihak) {
+      setPihakHistory((prev) => {
+        const next = [
+          cleanPihak,
+          ...prev.filter((item) => item.toLowerCase() !== cleanPihak.toLowerCase()),
+        ].slice(0, MAX_HISTORY_ITEMS);
+        try {
+          localStorage.setItem("pkh_history_pihak", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    }
+  };
+
+  const removeHistoryItem = (kind: "tempat" | "pihak", target: string) => {
+    const storageKey = kind === "tempat" ? "pkh_history_tempat" : "pkh_history_pihak";
+    const setter = kind === "tempat" ? setTempatHistory : setPihakHistory;
+    setter((prev) => {
+      const next = prev.filter((item) => item !== target);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Date select helper states
   const [inputsStartDate, setInputsStartDate] = useState("");
@@ -328,6 +391,7 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
+    saveFieldHistory(inputs.tempatPelaksanaan, inputs.pihakTerlibat);
     setErrorStatus(null);
     setCurrentStep("photos");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -340,6 +404,8 @@ export default function App() {
       setCurrentStep("details");
       return;
     }
+
+    saveFieldHistory(inputs.tempatPelaksanaan, inputs.pihakTerlibat);
 
     setErrorStatus(null);
     setIsGenerating(true);
@@ -991,11 +1057,56 @@ export default function App() {
                       <input
                         type="text"
                         required
+                        list="history-tempat-list"
                         placeholder="Contoh: Balai Desa Kadilangu"
                         value={inputs.tempatPelaksanaan}
                         onChange={(e) => setInputs({ ...inputs, tempatPelaksanaan: e.target.value })}
                         className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-border-strong/80 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 text-base sm:text-sm bg-surface-raised text-ink"
                       />
+                      <datalist id="history-tempat-list">
+                        {tempatHistory.map((item) => (
+                          <option key={item} value={item} />
+                        ))}
+                      </datalist>
+                      {tempatHistory.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          <span className="block text-[11px] font-medium text-ink-subtle">
+                            Riwayat isian sebelumnya:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {tempatHistory.map((item) => {
+                              const isActive = inputs.tempatPelaksanaan.trim().toLowerCase() === item.toLowerCase();
+                              return (
+                                <div
+                                  key={item}
+                                  className={`inline-flex items-center max-w-full rounded-lg border text-[11px] transition-colors ${
+                                    isActive
+                                      ? "bg-accent-soft border-accent text-ink font-semibold"
+                                      : "bg-surface border-border-soft text-ink-muted hover:border-accent hover:text-ink"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setInputs((prev) => ({ ...prev, tempatPelaksanaan: item }))}
+                                    className="px-2.5 py-1 text-left truncate max-w-[190px] cursor-pointer"
+                                    title={item}
+                                  >
+                                    {item}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeHistoryItem("tempat", item)}
+                                    aria-label={`Hapus riwayat ${item}`}
+                                    className="pr-2 pl-1 py-1 text-ink-subtle hover:text-danger-ink cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-ink-muted mb-1.5 flex items-center gap-1.5">
@@ -1005,11 +1116,56 @@ export default function App() {
                       <input
                         type="text"
                         required
+                        list="history-pihak-list"
                         placeholder="Contoh: KPM, Aparat Desa, Agen Bank"
                         value={inputs.pihakTerlibat}
                         onChange={(e) => setInputs({ ...inputs, pihakTerlibat: e.target.value })}
                         className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-border-strong/80 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 text-base sm:text-sm bg-surface-raised text-ink"
                       />
+                      <datalist id="history-pihak-list">
+                        {pihakHistory.map((item) => (
+                          <option key={item} value={item} />
+                        ))}
+                      </datalist>
+                      {pihakHistory.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          <span className="block text-[11px] font-medium text-ink-subtle">
+                            Riwayat isian sebelumnya:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {pihakHistory.map((item) => {
+                              const isActive = inputs.pihakTerlibat.trim().toLowerCase() === item.toLowerCase();
+                              return (
+                                <div
+                                  key={item}
+                                  className={`inline-flex items-center max-w-full rounded-lg border text-[11px] transition-colors ${
+                                    isActive
+                                      ? "bg-accent-soft border-accent text-ink font-semibold"
+                                      : "bg-surface border-border-soft text-ink-muted hover:border-accent hover:text-ink"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setInputs((prev) => ({ ...prev, pihakTerlibat: item }))}
+                                    className="px-2.5 py-1 text-left truncate max-w-[190px] cursor-pointer"
+                                    title={item}
+                                  >
+                                    {item}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeHistoryItem("pihak", item)}
+                                    aria-label={`Hapus riwayat ${item}`}
+                                    className="pr-2 pl-1 py-1 text-ink-subtle hover:text-danger-ink cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1037,125 +1193,169 @@ export default function App() {
                   />
                 </div>
 
-                {/* Lampiran Surat Tugas Kemensos (Untuk Analisis AI Mendalam) */}
-                <div className="bg-surface-muted border border-border-soft rounded-2xl p-4 sm:p-5 space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border-soft pb-3">
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-bold text-ink flex items-center gap-2">
-                        <FileSignature className="w-4 h-4 text-accent shrink-0" />
-                        Lampiran Surat Tugas Kemensos (Terkait RHK)
-                      </h3>
-                      <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                        Unggah berkas PDF atau foto Surat Tugas dari Kementerian Sosial RI. AI akan membaca isi surat secara mendalam agar laporan sesuai arahan penugasan.
-                      </p>
-                    </div>
-                  </div>
-
-                  {suratTugasError && (
-                    <div className="bg-danger-bg border border-danger-border text-danger-ink text-xs rounded-xl p-3">
-                      {suratTugasError}
-                    </div>
-                  )}
-
-                  {/* Upload Box or Attached File Card */}
-                  {!inputs.suratTugasFile ? (
-                    <label
-                      className={`w-full flex flex-col items-center justify-center px-4 py-6 border-2 border-dashed rounded-2xl transition-colors bg-surface-raised text-center ${
-                        isProcessingSuratTugas
-                          ? "border-accent bg-accent-soft/40 cursor-wait"
-                          : "border-border-strong hover:border-accent hover:bg-accent-soft/25 cursor-pointer"
-                      }`}
-                    >
-                      <input
-                        type="file"
-                        accept="application/pdf,image/jpeg,image/png,image/webp"
-                        disabled={isProcessingSuratTugas}
-                        onChange={handleSuratTugasFileChange}
-                        className="hidden"
-                      />
-                      <div className="w-11 h-11 rounded-xl bg-accent-soft text-accent flex items-center justify-center mb-2.5">
-                        {isProcessingSuratTugas ? (
-                          <RefreshCw className="w-5 h-5 animate-spin" />
-                        ) : (
-                          <FileUp className="w-5 h-5" />
-                        )}
+                {/* Lampiran Surat Tugas Kemensos (Collapsible, Untuk Analisis AI Mendalam) */}
+                <div className="bg-surface-muted border border-border-soft rounded-2xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setIsSuratTugasOpen((prev) => !prev)}
+                    aria-expanded={isSuratTugasOpen}
+                    className={`w-full text-left px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-accent-soft/60 transition-colors select-none min-h-[60px] ${
+                      isSuratTugasOpen ? "border-b border-border-soft" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center border border-border-soft shrink-0">
+                        <FileSignature className="w-5 h-5" />
                       </div>
-                      <span className="text-xs sm:text-sm font-bold text-ink">
-                        {isProcessingSuratTugas ? "Memproses berkas..." : "Unggah Berkas Surat Tugas Kemensos"}
-                      </span>
-                      <span className="text-[11px] text-ink-subtle mt-1">
-                        PDF, JPG, PNG, atau WebP · Maks. 8 MB (opsional, tidak memperbesar ukuran PDF ekspor)
-                      </span>
-                    </label>
-                  ) : (
-                    <div className="bg-surface-raised border border-border-strong rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
-                          <Paperclip className="w-5 h-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-bold text-ink truncate">
-                            {inputs.suratTugasFile.fileName}
-                          </div>
-                          <div className="text-[11px] text-ink-muted">
-                            {inputs.suratTugasFile.mimeType === "application/pdf" ? "Dokumen PDF" : "Gambar Surat"} · {formatFileSize(inputs.suratTugasFile.fileSize)} · Siap dianalisis AI
-                          </div>
-                        </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs sm:text-sm font-bold text-ink flex flex-wrap items-center gap-2 leading-snug">
+                          <span className="truncate">Lampiran Surat Tugas Kemensos</span>
+                          {inputs.suratTugasFile ? (
+                            <span className="text-[11px] font-semibold text-accent flex items-center gap-1 shrink-0">
+                              <Check className="w-3.5 h-3.5" /> Terlampir
+                            </span>
+                          ) : inputs.suratTugasNomor || inputs.suratTugasCatatan ? (
+                            <span className="text-[11px] font-semibold text-accent flex items-center gap-1 shrink-0">
+                              <Check className="w-3.5 h-3.5" /> Terisi
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-medium text-ink-subtle shrink-0">Opsional</span>
+                          )}
+                        </h3>
+                        <p className="text-xs text-ink-muted mt-0.5 line-clamp-1">
+                          {inputs.suratTugasFile
+                            ? inputs.suratTugasFile.fileName
+                            : "Unggah PDF/foto Surat Tugas agar analisis AI lebih terarah."}
+                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleRemoveSuratTugasFile}
-                        aria-label="Hapus lampiran Surat Tugas"
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-danger-bg text-danger-ink hover:bg-danger-hover border border-danger-border rounded-xl cursor-pointer shrink-0 transition-colors"
+                    </div>
+                    <div className="text-accent shrink-0 p-1">
+                      {isSuratTugasOpen ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </div>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isSuratTugasOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.22 }}
+                        className="overflow-hidden"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
+                        <div className="p-4 sm:p-5 space-y-4">
+                          <p className="text-xs text-ink-muted leading-relaxed">
+                            Unggah berkas PDF atau foto Surat Tugas dari Kementerian Sosial RI terkait RHK ini. AI akan membaca isi surat agar laporan sesuai arahan penugasan.
+                          </p>
 
-                  {/* Optional Manual Notes & Reference Fields */}
-                  <div className="space-y-3 pt-1">
-                    <div>
-                      <label className="block text-xs font-semibold text-ink-muted mb-1">
-                        Catatan / Poin Tambahan dari Surat Tugas (Opsional)
-                      </label>
-                      <textarea
-                        rows={2}
-                        placeholder="Jika ada arahan khusus atau bagian teks surat yang ingin ditekankan oleh AI..."
-                        value={inputs.suratTugasCatatan || ""}
-                        onChange={(e) => setInputs({ ...inputs, suratTugasCatatan: e.target.value, hasSuratTugas: Boolean(inputs.suratTugasFile || inputs.suratTugasNomor || e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-border-soft focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 text-base sm:text-xs bg-surface-raised text-ink placeholder:text-ink-subtle"
-                      />
-                    </div>
+                          {suratTugasError && (
+                            <div className="bg-danger-bg border border-danger-border text-danger-ink text-xs rounded-xl p-3">
+                              {suratTugasError}
+                            </div>
+                          )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-ink-muted mb-1">
-                          Nomor Surat Tugas (Otomatis dari lampiran / isi manual)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Otomatis dibaca AI dari lampiran"
-                          value={inputs.suratTugasNomor || ""}
-                          onChange={(e) => setInputs({ ...inputs, suratTugasNomor: e.target.value, hasSuratTugas: Boolean(inputs.suratTugasFile || e.target.value) })}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-border-soft text-base sm:text-xs font-mono bg-surface-raised text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 placeholder:text-ink-subtle placeholder:font-sans"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-ink-muted mb-1">
-                          Pemberi Tugas (Otomatis dari lampiran / isi manual)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Contoh: Direktur Jaminan Sosial"
-                          value={inputs.suratTugasPemberi || ""}
-                          onChange={(e) => setInputs({ ...inputs, suratTugasPemberi: e.target.value, hasSuratTugas: Boolean(inputs.suratTugasFile || inputs.suratTugasNomor || e.target.value) })}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-border-soft text-base sm:text-xs bg-surface-raised text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 placeholder:text-ink-subtle"
-                        />
-                      </div>
-                    </div>
-                  </div>
+                          {/* Upload Box or Attached File Card */}
+                          {!inputs.suratTugasFile ? (
+                            <label
+                              className={`w-full flex flex-col items-center justify-center px-4 py-6 border-2 border-dashed rounded-2xl transition-colors bg-surface-raised text-center ${
+                                isProcessingSuratTugas
+                                  ? "border-accent bg-accent-soft/40 cursor-wait"
+                                  : "border-border-strong hover:border-accent hover:bg-accent-soft/25 cursor-pointer"
+                              }`}
+                            >
+                              <input
+                                type="file"
+                                accept="application/pdf,image/jpeg,image/png,image/webp"
+                                disabled={isProcessingSuratTugas}
+                                onChange={handleSuratTugasFileChange}
+                                className="hidden"
+                              />
+                              <div className="w-11 h-11 rounded-xl bg-accent-soft text-accent flex items-center justify-center mb-2.5">
+                                {isProcessingSuratTugas ? (
+                                  <RefreshCw className="w-5 h-5 animate-spin" />
+                                ) : (
+                                  <FileUp className="w-5 h-5" />
+                                )}
+                              </div>
+                              <span className="text-xs sm:text-sm font-bold text-ink">
+                                {isProcessingSuratTugas ? "Memproses berkas..." : "Unggah Berkas Surat Tugas Kemensos"}
+                              </span>
+                              <span className="text-[11px] text-ink-subtle mt-1">
+                                PDF, JPG, PNG, atau WebP · Maks. 8 MB (opsional, tidak memperbesar ukuran PDF ekspor)
+                              </span>
+                            </label>
+                          ) : (
+                            <div className="bg-surface-raised border border-border-strong rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                                  <Paperclip className="w-5 h-5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-xs sm:text-sm font-bold text-ink truncate">
+                                    {inputs.suratTugasFile.fileName}
+                                  </div>
+                                  <div className="text-[11px] text-ink-muted">
+                                    {inputs.suratTugasFile.mimeType === "application/pdf" ? "Dokumen PDF" : "Gambar Surat"} · {formatFileSize(inputs.suratTugasFile.fileSize)} · Siap dianalisis AI
+                                  </div>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleRemoveSuratTugasFile}
+                                aria-label="Hapus lampiran Surat Tugas"
+                                className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-danger-bg text-danger-ink hover:bg-danger-hover border border-danger-border rounded-xl cursor-pointer shrink-0 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
 
+                          {/* Optional Manual Notes & Reference Fields */}
+                          <div className="space-y-3 pt-1">
+                            <div>
+                              <label className="block text-xs font-semibold text-ink-muted mb-1">
+                                Catatan / Poin Tambahan dari Surat Tugas (Opsional)
+                              </label>
+                              <textarea
+                                rows={2}
+                                placeholder="Jika ada arahan khusus atau bagian teks surat yang ingin ditekankan oleh AI..."
+                                value={inputs.suratTugasCatatan || ""}
+                                onChange={(e) => setInputs({ ...inputs, suratTugasCatatan: e.target.value, hasSuratTugas: Boolean(inputs.suratTugasFile || inputs.suratTugasNomor || e.target.value) })}
+                                className="w-full px-3 py-2 rounded-xl border border-border-soft focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 text-base sm:text-xs bg-surface-raised text-ink placeholder:text-ink-subtle"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                                  Nomor Surat Tugas (Otomatis dari lampiran / isi manual)
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="Otomatis dibaca AI dari lampiran"
+                                  value={inputs.suratTugasNomor || ""}
+                                  onChange={(e) => setInputs({ ...inputs, suratTugasNomor: e.target.value, hasSuratTugas: Boolean(inputs.suratTugasFile || e.target.value) })}
+                                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-border-soft text-base sm:text-xs font-mono bg-surface-raised text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 placeholder:text-ink-subtle placeholder:font-sans"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                                  Pemberi Tugas (Otomatis dari lampiran / isi manual)
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="Contoh: Direktur Jaminan Sosial"
+                                  value={inputs.suratTugasPemberi || ""}
+                                  onChange={(e) => setInputs({ ...inputs, suratTugasPemberi: e.target.value, hasSuratTugas: Boolean(inputs.suratTugasFile || inputs.suratTugasNomor || e.target.value) })}
+                                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-border-soft text-base sm:text-xs bg-surface-raised text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 placeholder:text-ink-subtle"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 {/* Primary Button to Step 2 */}

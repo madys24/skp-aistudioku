@@ -97,8 +97,8 @@ async function runInteractionWithFallback(
   // Primary: gemini-3.5-flash-lite (fast ~5s multimodal PDF/image & JSON, avoids proxy timeouts)
   // Fallback: gemini-helium (deeper reasoning model if primary fails)
   const candidates: Array<{ model: string; thinkingLevel: "low" | "medium"; timeoutMs: number }> = [
-    { model: "gemini-3.5-flash-lite", thinkingLevel: "low", timeoutMs: options.hasAttachment ? 30000 : 25000 },
-    { model: "gemini-helium", thinkingLevel: "low", timeoutMs: 45000 },
+    { model: "gemini-3.5-flash-lite", thinkingLevel: "low", timeoutMs: options.hasAttachment ? 45000 : 40000 },
+    { model: "gemini-helium", thinkingLevel: "low", timeoutMs: 55000 },
   ];
 
   let lastError: unknown;
@@ -278,7 +278,7 @@ PANDUAN GAYA BAHASA LAPORAN:
 1. GAYA BAHASA: Naratif deskriptif, mengalir, natural, komunikatif, operasional, dan lugas. Ceritakan secara hidup apa yang benar-benar dilaksanakan, diamati, diverifikasi, dan dihadapi langsung di lapangan.
 2. SUDUT PANDANG: Praktisi/petugas lapangan yang menjalankan mandat penugasan secara nyata, berkoordinasi dengan aparat/mitra setempat, mendampingi sasaran, menuntaskan kendala lapangan, dan mendokumentasikan capaian.
 3. WAJIB HILANGKAN POIN-POIN & PENOMORAN DI DALAM NARASI: DILARANG menggunakan daftar berbutir, simbol strip (-), bullet (•), atau penomoran angka/huruf (1., 2., a., b.) pada isi bagian A.1, A.2, A.3, B, C, D.1, D.2, dan E. Seluruh bagian tersebut WAJIB berupa PARAGRAF NARASI yang rapi (hanya A.4 Dasar yang menggunakan poin a, b, c, d).
-4. RINGKAS, PADAT, DAN MENDALAM: Hindari pengulangan kalimat, basa-basi pembuka yang panjang, atau narasi yang bertele-tele. Tulis secara padat, langsung ke inti, dan tetap substansial—khususnya apabila terdapat lampiran Surat Tugas Kemensos, pastikan poin arahan utama surat terjawab konkret tanpa berpanjang-panjang. Target panjang setiap paragraf sekitar 3-4 kalimat saja (bukan paragraf panjang).
+4. KEDALAMAN PENALARAN: Jabarkan secara rinci, terstruktur, dan mendalam—khususnya apabila terdapat lampiran Surat Tugas Kemensos, pastikan setiap instruksi/tujuan dalam surat dijawab dan dilaporkan pelaksanaannya secara konkret.
 
 INFORMASI KEGIATAN DARI PENGGUNA:
 - Rencana Aksi yang dijalankan: "${rencanaAksi}"
@@ -295,24 +295,24 @@ INFORMASI KEGIATAN DARI PENGGUNA:
 ${letterheadContext}
 ${assignmentLetterContext}
 
-RINCIAN PENYUSUNAN SETIAP BAGIAN (JAGA TETAP RINGKAS & PADAT):
-- A. PENDAHULUAN:
-  * 1. Umum: 1-2 paragraf singkat dan padat (3-4 kalimat/paragraf) mengenai latar belakang penugasan, relevansinya dengan mandat Kemensos / PKH${hasAttachedDoc || hasManualSuratTugas ? " serta Surat Tugas yang diterbitkan" : ""}, dan peran petugas.
-  * 2. Maksud dan Tujuan: 1 paragraf padat (3-4 kalimat) mengenai maksud pelaksanaan tugas dan target konkret sesuai RHK dan Surat Tugas.
-  * 3. Ruang Lingkup: 1 paragraf padat (3-4 kalimat) mengenai cakupan wilayah ("${tempatPelaksanaan}"), pihak terlibat ("${pihakTerlibat}"), substansi tugas, dan waktu pelaksanaan ("${waktuPelaksanaan}").
+RINCIAN PENYUSUNAN SETIAP BAGIAN:
+- A. PENDAHULUAN (WAJIB MAKSIMAL 3 PARAGRAF PER SUB-BAB UNTUK A.1, A.2, DAN A.3):
+  * 1. Umum: 2-3 paragraf (maksimal 3 paragraf) narasi mengalir mengenai latar belakang penugasan, relevansinya dengan mandat Kementerian Sosial / PKH${hasAttachedDoc || hasManualSuratTugas ? " serta Surat Tugas yang diterbitkan" : ""}, dan peran aktif petugas di lapangan.
+  * 2. Maksud dan Tujuan: 2 paragraf (maksimal 3 paragraf) narasi mengalir yang memaparkan maksud pelaksanaan tugas dan target konkret yang hendak dicapai sesuai RHK dan Surat Tugas.
+  * 3. Ruang Lingkup: 2 paragraf (maksimal 3 paragraf) narasi mengalir yang merinci cakupan wilayah ("${tempatPelaksanaan}"), sasaran/pihak terlibat ("${pihakTerlibat}"), substansi penugasan, dan waktu pelaksanaan ("${waktuPelaksanaan}").
   * 4. Dasar: Wajib berisi rujukan hukum berikut secara persis (tambahkan poin d hanya jika nomor/info Surat Tugas tersedia atau terbaca dari lampiran):
 a. Undang-Undang Nomor 11 Tahun 2009 tentang Kesejahteraan Sosial.
 b. Peraturan Menteri Sosial Republik Indonesia Nomor 8 Tahun 2026 tentang Program Keluarga Harapan.
 c. Keputusan Direktur Jenderal Perlindungan dan Jaminan Sosial Nomor 20/3/HK.01/3/2025.
 - B. KEGIATAN YANG DILAKSANAKAN:
-  * 2-3 paragraf narasi kronologis padat (3-4 kalimat/paragraf) dari persiapan, pelaksanaan inti di "${tempatPelaksanaan}" bersama "${pihakTerlibat}", penanganan kendala singkat, hingga dokumentasi hasil.
+  * 4-5 paragraf narasi kronologis mendalam dari persiapan, kehadiran di lokasi "${tempatPelaksanaan}", koordinasi dengan "${pihakTerlibat}", pelaksanaan setiap mandat/tugas secara detail, penanganan kendala di lapangan, hingga verifikasi akhir dan dokumentasi bukti.
 - C. HASIL YANG DICAPAI:
-  * 2 paragraf singkat dan terukur (3-4 kalimat/paragraf) mengenai capaian nyata, pemenuhan arahan tugas, respons mitra/warga, dan manfaat bagi "${unitKerja || "unit kerja"}".
+  * 3-4 paragraf narasi deskriptif yang menguraikan capaian terukur, pemenuhan arahan penugasan, respons warga/mitra, dan manfaat langsung bagi kelancaran tugas pada "${unitKerja || "unit kerja"}".
 - D. SIMPULAN DAN SARAN:
-  * Kesimpulan: 1 paragraf padat (2-4 kalimat) berisi evaluasi menyeluruh atas keterlaksanaan tugas.
-  * Saran: 1 paragraf praktis (2-4 kalimat) berisi tindak lanjut dan penguatan koordinasi.
+  * Kesimpulan: 2 paragraf narasi evaluasi menyeluruh atas keterlaksanaan tugas dan kesesuaian terhadap mandat penugasan.
+  * Saran: 2 paragraf narasi berkesinambungan yang memuat rekomendasi praktis, tindak lanjut lapangan, dan penguatan koordinasi.
 - E. PENUTUP:
-  * 1 paragraf singkat (2-3 kalimat) sebagai penutup pertanggungjawaban pelaksanaan tugas.
+  * 2 paragraf narasi penutup pertanggungjawaban pelaksanaan tugas.
 
 Keluarkan HANYA JSON valid sesuai skema yang ditentukan.
 `;
@@ -401,7 +401,24 @@ Keluarkan HANYA JSON valid sesuai skema yang ditentukan.
       throw new Error("Model AI tidak mengembalikan teks laporan.");
     }
 
+    const capParagraphs = (text: unknown, maxParas: number): string => {
+      if (typeof text !== "string") return "";
+      const paras = text
+        .split(/\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (paras.length <= maxParas) return paras.join("\n\n");
+      const head = paras.slice(0, maxParas - 1);
+      const mergedTail = paras.slice(maxParas - 1).join(" ");
+      return [...head, mergedTail].join("\n\n");
+    };
+
     const reportJson = JSON.parse(extractJsonString(outputText));
+    if (reportJson && reportJson.pendahuluan) {
+      reportJson.pendahuluan.umum = capParagraphs(reportJson.pendahuluan.umum, 3);
+      reportJson.pendahuluan.maksudDanTujuan = capParagraphs(reportJson.pendahuluan.maksudDanTujuan, 3);
+      reportJson.pendahuluan.ruangLingkup = capParagraphs(reportJson.pendahuluan.ruangLingkup, 3);
+    }
     res.json(reportJson);
   } catch (error: any) {
     console.error("Error generating report draft:", error);
