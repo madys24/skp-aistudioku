@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#cdd8e3" />
+    <meta name="theme-color" content="#f5f7fc" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("pkh_theme");
+          var mode = t === "night" ? "night" : "day";
+          document.documentElement.setAttribute("data-theme", mode);
+          if (mode === "night") {
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", "#0b1120");
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>Laporan SKP RHK AI</title>
     <meta name="description" content="Aplikasi pembantu ASN dalam menyusun Laporan Rencana Hasil Kerja (RHK) MyASN otomatis dengan AI, dilengkapi multi-upload foto kegiatan serta ekspor PDF dan dokumen Word yang rapi." />
     <meta property="og:title" content="Laporan SKP RHK AI" />

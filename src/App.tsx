@@ -22,7 +22,9 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   FileUp,
-  Paperclip
+  Paperclip,
+  Sun,
+  Moon
 } from "lucide-react";
 import { ReportData, PhotoAttachment, GenerationInput, SuratTugasAttachment } from "./types";
 import { JOB_TEMPLATES, JobTemplate } from "./data/templates";
@@ -50,6 +52,24 @@ export default function App() {
   const [isPdfDownloading, setIsPdfDownloading] = useState(false);
   const [genStep, setGenStep] = useState(1);
   const [errorStatus, setErrorStatus] = useState<string | null>(null);
+  const [theme, setTheme] = useState<"day" | "night">(() => {
+    try {
+      return localStorage.getItem("pkh_theme") === "night" ? "night" : "day";
+    } catch {
+      return "day";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("pkh_theme", theme);
+    } catch {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", theme === "night" ? "#0b1120" : "#ffffff");
+    }
+  }, [theme]);
 
   // Form Input States
   const [inputs, setInputs] = useState<GenerationInput>({
@@ -257,9 +277,9 @@ export default function App() {
       let mimeType = file.type.toLowerCase() === "image/jpg" ? "image/jpeg" : file.type.toLowerCase();
       let finalSize = file.size;
 
-      // Keep PDFs and sharp images intact; only gently resize very large images (> 2.5 MB)
-      if (mimeType.startsWith("image/") && file.size > 2.5 * 1024 * 1024) {
-        const compressed = await compressImageFile(file, 1.8 * 1024 * 1024);
+      // Keep PDFs intact; gently resize large images (> 1.5 MB) for faster upload & AI processing
+      if (mimeType.startsWith("image/") && file.size > 1.5 * 1024 * 1024) {
+        const compressed = await compressImageFile(file, 1.2 * 1024 * 1024);
         base64Data = compressed.base64Data;
         mimeType = "image/jpeg";
         finalSize = compressed.compressedSize;
@@ -349,10 +369,26 @@ export default function App() {
         body: JSON.stringify(payload),
       });
 
-      const reportJson = await response.json().catch(() => ({}));
+      const rawText = await response.text();
+      let reportJson: any = {};
+      try {
+        reportJson = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        reportJson = {};
+      }
 
       if (!response.ok) {
-        throw new Error(reportJson?.error || "Gagal menyusun laporan menggunakan AI.");
+        if (response.status === 413) {
+          throw new Error(reportJson?.error || "Ukuran berkas lampiran Surat Tugas terlalu besar. Coba gunakan berkas di bawah 4 MB.");
+        }
+        if (response.status === 502 || response.status === 504) {
+          throw new Error(reportJson?.error || "Waktu tunggu server AI habis. Mohon coba klik Buat Laporan sekali lagi.");
+        }
+        throw new Error(reportJson?.error || `Gagal menyusun laporan menggunakan AI (kode ${response.status}).`);
+      }
+
+      if (!reportJson || !reportJson.pendahuluan) {
+        throw new Error("Respons AI tidak lengkap. Silakan coba kembali.");
       }
 
       const extracted = reportJson.extractedSuratTugas || {};
@@ -470,11 +506,11 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col font-sans antialiased text-ink">
       
-      {/* Compact Single-Row Top Navbar (calm matte slate-blue) */}
-      <header className="sticky top-0 z-40 h-14 bg-[#c8d5e1]/95 backdrop-blur-md text-ink border-b border-border-strong/70 no-print">
-        <div className="max-w-7xl mx-auto h-full px-4 flex justify-between items-center gap-3">
+      {/* Compact Single-Row Top Navbar */}
+      <header className="sticky top-0 z-40 h-14 bg-header/95 backdrop-blur-md text-ink border-b border-border-soft no-print shadow-xs">
+        <div className="max-w-7xl mx-auto h-full px-3 sm:px-4 flex justify-between items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-accent text-[#f4f7fa] flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-accent text-accent-ink flex items-center justify-center shadow-xs shrink-0">
               <FileText className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -487,7 +523,41 @@ export default function App() {
             </div>
           </div>
           
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Siang / Malam Theme Switcher */}
+            <div
+              role="group"
+              aria-label="Pilihan tema tampilan"
+              className="inline-flex items-center p-0.5 rounded-xl bg-surface-muted border border-border-soft shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => setTheme("day")}
+                aria-pressed={theme === "day"}
+                className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                  theme === "day"
+                    ? "bg-surface text-accent shadow-xs"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5" />
+                <span>Siang</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme("night")}
+                aria-pressed={theme === "night"}
+                className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                  theme === "night"
+                    ? "bg-accent text-accent-ink shadow-xs"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5" />
+                <span>Malam</span>
+              </button>
+            </div>
+
             {report && currentStep !== "report" && (
               <button 
                 type="button"
@@ -495,13 +565,13 @@ export default function App() {
                   setCurrentStep("report");
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-[#f4f7fa] rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="hidden sm:flex min-h-[36px] items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-accent-ink rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>Lihat Dokumen</span>
               </button>
             )}
-            <span className="hidden sm:inline text-xs font-mono font-medium text-ink-muted whitespace-nowrap shrink-0">
+            <span className="hidden lg:inline text-xs font-mono font-medium text-ink-muted whitespace-nowrap shrink-0">
               A4 · Maks. 500 KB
             </span>
           </div>
@@ -525,7 +595,7 @@ export default function App() {
             >
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                 currentStep === "details"
-                  ? "bg-accent text-[#f4f7fa] ring-4 ring-accent-soft"
+                  ? "bg-accent text-accent-ink ring-4 ring-accent-soft"
                   : "bg-surface-muted text-ink-muted border border-border-strong"
               }`}>
                 1
@@ -550,7 +620,7 @@ export default function App() {
             >
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                 currentStep === "photos"
-                  ? "bg-accent text-[#f4f7fa] ring-4 ring-accent-soft"
+                  ? "bg-accent text-accent-ink ring-4 ring-accent-soft"
                   : photos.length > 0
                     ? "bg-accent-soft text-ink border border-border-strong"
                     : "bg-surface-muted text-ink-muted border border-border-strong"
@@ -581,7 +651,7 @@ export default function App() {
             >
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                 currentStep === "report"
-                  ? "bg-accent text-[#f4f7fa] ring-4 ring-accent-soft"
+                  ? "bg-accent text-accent-ink ring-4 ring-accent-soft"
                   : report
                     ? "bg-accent-soft text-ink border border-border-strong"
                     : "bg-surface-muted text-ink-subtle border border-border-soft"
@@ -630,7 +700,7 @@ export default function App() {
                 </div>
 
                 {errorStatus && (
-                  <div className="bg-[#f4e7e7] border border-[#dfc2c2] p-3.5 text-xs sm:text-sm text-[#7a2e2e] rounded-2xl">
+                  <div className="bg-danger-bg border border-danger-border p-3.5 text-xs sm:text-sm text-danger-ink rounded-2xl">
                     {errorStatus}
                   </div>
                 )}
@@ -760,7 +830,7 @@ export default function App() {
                           }}
                           className={`min-h-[44px] py-2 px-1 text-center text-xs font-bold rounded-xl border transition-colors cursor-pointer ${
                             isSelected
-                              ? "bg-accent text-[#f4f7fa] border-accent shadow-xs"
+                              ? "bg-accent text-accent-ink border-accent shadow-xs"
                               : "bg-surface-raised text-ink border-border-strong/70 hover:bg-accent-soft/60"
                           }`}
                         >
@@ -797,7 +867,7 @@ export default function App() {
                               >
                                 <div className={`mt-0.5 w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
                                   isSelectedAction 
-                                    ? "border-accent bg-accent text-[#f4f7fa]" 
+                                    ? "border-accent bg-accent text-accent-ink" 
                                     : "border-border-strong bg-surface"
                                 }`}>
                                   {isSelectedAction && <Check className="w-2.5 h-2.5 stroke-[3]" />}
@@ -982,7 +1052,7 @@ export default function App() {
                   </div>
 
                   {suratTugasError && (
-                    <div className="bg-[#f4e7e7] border border-[#dfc2c2] text-[#7a2e2e] text-xs rounded-xl p-3">
+                    <div className="bg-danger-bg border border-danger-border text-danger-ink text-xs rounded-xl p-3">
                       {suratTugasError}
                     </div>
                   )}
@@ -1036,7 +1106,7 @@ export default function App() {
                         type="button"
                         onClick={handleRemoveSuratTugasFile}
                         aria-label="Hapus lampiran Surat Tugas"
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-[#f4e7e7] text-[#8c3d3d] hover:bg-[#edd7d7] border border-[#dfc2c2] rounded-xl cursor-pointer shrink-0 transition-colors"
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-danger-bg text-danger-ink hover:bg-danger-hover border border-danger-border rounded-xl cursor-pointer shrink-0 transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1092,7 +1162,7 @@ export default function App() {
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="w-full min-h-[52px] py-3.5 bg-accent hover:bg-accent-hover text-[#f4f7fa] rounded-2xl font-bold text-sm sm:text-base shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                    className="w-full min-h-[52px] py-3.5 bg-accent hover:bg-accent-hover text-accent-ink rounded-2xl font-bold text-sm sm:text-base shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                   >
                     <span>Lanjut ke Foto Dokumentasi</span>
                     <ArrowRight className="w-4 h-4" />
@@ -1130,7 +1200,7 @@ export default function App() {
                 </div>
 
                 {errorStatus && (
-                  <div className="bg-[#f4e7e7] border border-[#dfc2c2] p-3.5 text-xs sm:text-sm text-[#7a2e2e] rounded-2xl">
+                  <div className="bg-danger-bg border border-danger-border p-3.5 text-xs sm:text-sm text-danger-ink rounded-2xl">
                     {errorStatus}
                   </div>
                 )}
@@ -1200,7 +1270,7 @@ export default function App() {
                           setPhotos([]);
                           setLastPdfInfo(null);
                         }} 
-                        className="min-h-[36px] px-2 text-[#8c3d3d] hover:underline text-xs font-bold cursor-pointer"
+                        className="min-h-[36px] px-2 text-danger-ink hover:underline text-xs font-bold cursor-pointer"
                       >
                         Hapus Semua
                       </button>
@@ -1241,7 +1311,7 @@ export default function App() {
                             title="Hapus foto ini"
                             aria-label="Hapus foto ini"
                             onClick={() => handleDeletePhoto(p.id)}
-                            className="min-w-[38px] min-h-[38px] flex items-center justify-center text-ink-subtle hover:text-[#8c3d3d] rounded-xl hover:bg-surface-muted absolute right-2 top-2 cursor-pointer transition-colors"
+                            className="min-w-[38px] min-h-[38px] flex items-center justify-center text-ink-subtle hover:text-danger-ink rounded-xl hover:bg-surface-muted absolute right-2 top-2 cursor-pointer transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1265,7 +1335,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleGenerateReport}
-                    className="min-h-[52px] px-7 py-3.5 bg-accent hover:bg-accent-hover text-[#f4f7fa] rounded-2xl text-sm font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                    className="min-h-[52px] px-7 py-3.5 bg-accent hover:bg-accent-hover text-accent-ink rounded-2xl text-sm font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                   >
                     <Sparkles className="w-4 h-4" />
                     <span>{report ? "Perbarui & Lihat Laporan" : "Buat Laporan (PDF / A4)"}</span>
@@ -1301,7 +1371,7 @@ export default function App() {
               
               <div className="text-left space-y-3 bg-surface-muted p-4 rounded-2xl border border-border-soft">
                 <div className="flex items-center gap-3 text-xs">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 1 ? "bg-accent text-[#f4f7fa]" : "border border-border-strong bg-surface-raised"}`}>
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 1 ? "bg-accent text-accent-ink" : "border border-border-strong bg-surface-raised"}`}>
                     {genStep >= 1 ? "✓" : ""}
                   </div>
                   <span className={genStep >= 1 ? "font-semibold text-ink" : "text-ink-subtle"}>
@@ -1310,7 +1380,7 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-3 text-xs">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 2 ? "bg-accent text-[#f4f7fa]" : "border border-border-strong bg-surface-raised"}`}>
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 2 ? "bg-accent text-accent-ink" : "border border-border-strong bg-surface-raised"}`}>
                     {genStep >= 2 ? "✓" : ""}
                   </div>
                   <span className={genStep >= 2 ? "font-semibold text-ink" : "text-ink-subtle"}>
@@ -1319,7 +1389,7 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-3 text-xs">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 3 ? "bg-accent text-[#f4f7fa]" : "border border-border-strong bg-surface-raised"}`}>
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 3 ? "bg-accent text-accent-ink" : "border border-border-strong bg-surface-raised"}`}>
                     {genStep >= 3 ? "✓" : ""}
                   </div>
                   <span className={genStep >= 3 ? "font-semibold text-ink" : "text-ink-subtle"}>
@@ -1328,7 +1398,7 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-3 text-xs">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 4 ? "bg-accent text-[#f4f7fa]" : "border border-border-strong bg-surface-raised"}`}>
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${genStep >= 4 ? "bg-accent text-accent-ink" : "border border-border-strong bg-surface-raised"}`}>
                     {genStep >= 4 ? "✓" : ""}
                   </div>
                   <span className={genStep >= 4 ? "font-semibold text-ink" : "text-ink-subtle"}>
@@ -1387,7 +1457,7 @@ export default function App() {
                     onClick={handleDirectPdfDownload}
                     disabled={isPdfDownloading}
                     title="Unduh berkas PDF (.pdf) otomatis terkompresi maksimal 500 KB"
-                    className="min-h-[48px] sm:min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent-hover disabled:opacity-60 text-[#f4f7fa] rounded-xl text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-[0.98]"
+                    className="min-h-[48px] sm:min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent-hover disabled:opacity-60 text-accent-ink rounded-xl text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-[0.98]"
                   >
                     {isPdfDownloading ? (
                       <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
@@ -1498,7 +1568,7 @@ export default function App() {
             <div className={`px-3 py-1 rounded-full transition-colors relative ${currentStep === "photos" ? "bg-accent-soft" : ""}`}>
               <Camera className="w-4 h-4" />
               {photos.length > 0 && (
-                <span className="absolute -top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-accent text-[#f4f7fa] text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-accent text-accent-ink text-[9px] font-bold flex items-center justify-center">
                   {photos.length}
                 </span>
               )}

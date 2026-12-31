@@ -12,6 +12,121 @@ const PORT = 3000;
 // Allow up to 20mb JSON body for base64-encoded Surat Tugas PDF/image attachments
 app.use(express.json({ limit: "20mb" }));
 
+// Convert Express JSON parser errors (e.g., payload too large) into clean JSON responses
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err?.type === "entity.too.large" || err?.status === 413) {
+    return res.status(413).json({
+      error: "Ukuran berkas lampiran Surat Tugas terlalu besar untuk dikirim. Mohon gunakan berkas PDF/foto yang lebih kecil (disarankan di bawah 4 MB).",
+    });
+  }
+  if (err instanceof SyntaxError && "body" in err) {
+    return res.status(400).json({ error: "Format data permintaan tidak valid." });
+  }
+  next(err);
+});
+
+function extractJsonString(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(trimmed);
+  if (fenced && fenced[1]) {
+    return fenced[1].trim();
+  }
+  const objMatch = /\{[\s\S]*\}/.exec(trimmed);
+  return objMatch ? objMatch[0] : trimmed;
+}
+
+function formatFriendlyAiError(error: any): { status: number; message: string } {
+  const raw = String(error?.message || "");
+  const code = Number(error?.status || error?.code || 0);
+
+  if (code === 413 || /too large|payload/i.test(raw)) {
+    return {
+      status: 413,
+      message: "Ukuran berkas lampiran Surat Tugas terlalu besar. Coba kompres atau gunakan foto yang lebih ringan.",
+    };
+  }
+  if (code === 403 || code === 401 || /PERMISSION_DENIED|API_KEY_INVALID|GEMINI_API_KEY/i.test(raw)) {
+    return {
+      status: 500,
+      message: "Kunci API AI belum valid atau belum dikonfigurasi pada server (Settings > Secrets).",
+    };
+  }
+  if (code === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(raw)) {
+    return {
+      status: 429,
+      message: "Batas penggunaan AI sementara tercapai. Mohon tunggu sebentar lalu coba kembali.",
+    };
+  }
+  if (code === 503 || code === 504 || /high demand|service_unavailable|overloaded|timeout|abort/i.test(raw)) {
+    return {
+      status: 503,
+      message: "Layanan AI sedang sangat sibuk atau kehabisan waktu tunggu. Silakan coba klik Buat Laporan sekali lagi.",
+    };
+  }
+  if (error instanceof SyntaxError || /JSON/i.test(raw)) {
+    return {
+      status: 502,
+      message: "Hasil dari AI belum lengkap sehingga gagal dibaca. Silakan coba kembali.",
+    };
+  }
+  return {
+    status: 500,
+    message: "Gagal menyusun laporan otomatis menggunakan AI. Silakan coba kembali beberapa saat lagi.",
+  };
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timeout setelah ${Math.round(ms / 1000)} detik`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function runInteractionWithFallback(
+  ai: GoogleGenAI,
+  params: Omit<Parameters<GoogleGenAI["interactions"]["create"]>[0], "model" | "generation_config" | "stream">,
+  options: { hasAttachment?: boolean } = {}
+) {
+  // Primary: gemini-3.5-flash-lite (fast ~5s multimodal PDF/image & JSON, avoids proxy timeouts)
+  // Fallback: gemini-helium (deeper reasoning model if primary fails)
+  const candidates: Array<{ model: string; thinkingLevel: "low" | "medium"; timeoutMs: number }> = [
+    { model: "gemini-3.5-flash-lite", thinkingLevel: "low", timeoutMs: options.hasAttachment ? 30000 : 25000 },
+    { model: "gemini-helium", thinkingLevel: "low", timeoutMs: 45000 },
+  ];
+
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      const result = await withTimeout(
+        ai.interactions.create({
+          ...params,
+          model: candidate.model,
+          generation_config: { thinking_level: candidate.thinkingLevel },
+          store: false,
+          stream: false,
+        }),
+        candidate.timeoutMs,
+        candidate.model
+      );
+      if (result.output_text?.trim()) {
+        return result;
+      }
+      throw new Error(`Model ${candidate.model} tidak mengembalikan teks.`);
+    } catch (err) {
+      lastError = err;
+      console.warn(`AI call failed on ${candidate.model}, trying next candidate:`, (err as any)?.message || err);
+    }
+  }
+  throw lastError || new Error("Seluruh model AI gagal merespons.");
+}
+
 const ALLOWED_SURAT_TUGAS_MIME = new Set([
   "application/pdf",
   "image/jpeg",
@@ -230,69 +345,68 @@ Keluarkan HANYA JSON valid sesuai skema yang ditentukan.
       text: prompt,
     });
 
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
-      input: validatedAttachment ? inputParts : prompt,
-      system_instruction:
-        "Anda adalah asisten penyusun laporan resmi Kementerian Sosial RI yang teliti dalam membaca Surat Tugas dan menyusun laporan naratif berbasis bukti.",
-      generation_config: {
-        thinking_level: validatedAttachment ? "high" : "medium",
-      },
-      store: false,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: {
-          type: "object",
-          required: ["pendahuluan", "kegiatanLaksana", "hasilDicapai", "simpulanDanSaran", "penutup", "extractedSuratTugas"],
-          properties: {
-            pendahuluan: {
-              type: "object",
-              required: ["umum", "maksudDanTujuan", "ruangLingkup", "dasar"],
-              properties: {
-                umum: { type: "string" },
-                maksudDanTujuan: { type: "string" },
-                ruangLingkup: { type: "string" },
-                dasar: { type: "string" },
+    const interaction = await runInteractionWithFallback(
+      ai,
+      {
+        input: validatedAttachment ? inputParts : prompt,
+        system_instruction:
+          "Anda adalah asisten penyusun laporan resmi Kementerian Sosial RI yang teliti dalam membaca Surat Tugas dan menyusun laporan naratif yang ringkas, padat, serta berbasis bukti.",
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            required: ["pendahuluan", "kegiatanLaksana", "hasilDicapai", "simpulanDanSaran", "penutup", "extractedSuratTugas"],
+            properties: {
+              pendahuluan: {
+                type: "object",
+                required: ["umum", "maksudDanTujuan", "ruangLingkup", "dasar"],
+                properties: {
+                  umum: { type: "string" },
+                  maksudDanTujuan: { type: "string" },
+                  ruangLingkup: { type: "string" },
+                  dasar: { type: "string" },
+                },
               },
-            },
-            kegiatanLaksana: { type: "string" },
-            hasilDicapai: { type: "string" },
-            simpulanDanSaran: {
-              type: "object",
-              required: ["kesimpulan", "saran"],
-              properties: {
-                kesimpulan: { type: "string" },
-                saran: { type: "string" },
+              kegiatanLaksana: { type: "string" },
+              hasilDicapai: { type: "string" },
+              simpulanDanSaran: {
+                type: "object",
+                required: ["kesimpulan", "saran"],
+                properties: {
+                  kesimpulan: { type: "string" },
+                  saran: { type: "string" },
+                },
               },
-            },
-            penutup: { type: "string" },
-            extractedSuratTugas: {
-              type: "object",
-              properties: {
-                nomor: { type: "string", description: "Nomor Surat Tugas persis seperti tertulis di dokumen lampiran, atau string kosong jika tidak ada." },
-                pemberi: { type: "string", description: "Jabatan/pejabat pemberi tugas atau penandatangan Surat Tugas, atau string kosong." },
-                tanggal: { type: "string", description: "Tanggal penerbitan Surat Tugas, atau string kosong." },
-                perihal: { type: "string", description: "Perihal atau maksud singkat penugasan dalam Surat Tugas, atau string kosong." },
-                ringkasanArahan: { type: "string", description: "Ringkasan 1-2 kalimat arahan/mandat utama yang ditemukan di dalam Surat Tugas." },
+              penutup: { type: "string" },
+              extractedSuratTugas: {
+                type: "object",
+                properties: {
+                  nomor: { type: "string", description: "Nomor Surat Tugas persis seperti tertulis di dokumen lampiran, atau string kosong jika tidak ada." },
+                  pemberi: { type: "string", description: "Jabatan/pejabat pemberi tugas atau penandatangan Surat Tugas, atau string kosong." },
+                  tanggal: { type: "string", description: "Tanggal penerbitan Surat Tugas, atau string kosong." },
+                  perihal: { type: "string", description: "Perihal atau maksud singkat penugasan dalam Surat Tugas, atau string kosong." },
+                  ringkasanArahan: { type: "string", description: "Ringkasan 1-2 kalimat arahan/mandat utama yang ditemukan di dalam Surat Tugas." },
+                },
               },
             },
           },
         },
       },
-    });
+      { hasAttachment: Boolean(validatedAttachment) }
+    );
 
     const outputText = interaction.output_text?.trim();
     if (!outputText) {
       throw new Error("Model AI tidak mengembalikan teks laporan.");
     }
 
-    const reportJson = JSON.parse(outputText);
+    const reportJson = JSON.parse(extractJsonString(outputText));
     res.json(reportJson);
   } catch (error: any) {
     console.error("Error generating report draft:", error);
-    const msg = error?.message || "Gagal menyusun laporan otomatis menggunakan AI.";
-    res.status(500).json({ error: msg });
+    const { status, message } = formatFriendlyAiError(error);
+    res.status(status).json({ error: message });
   }
 });
 
@@ -328,17 +442,16 @@ ATURAN UTAMA:
 3. HANYA keluarkan teks hasil revisi akhir tanpa pengantar, penutup, atau tanda petik.
 `;
 
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
+    const interaction = await runInteractionWithFallback(ai, {
       input: prompt,
-      store: false,
     });
 
     const polishedText = interaction.output_text ? interaction.output_text.trim() : currentContent;
     res.json({ polishedText });
   } catch (error: any) {
     console.error("Error polishing report section:", error);
-    res.status(500).json({ error: error?.message || "Gagal memoles konten laporan dengan AI." });
+    const { status, message } = formatFriendlyAiError(error);
+    res.status(status).json({ error: message });
   }
 });
 

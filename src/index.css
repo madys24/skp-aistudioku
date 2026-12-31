@@ -4,36 +4,78 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Calm, low-glare slate-blue palette */
-  --color-canvas: #d6e0e9;
-  --color-canvas-soft: #dfe7ee;
-  --color-surface: #eef2f6;
-  --color-surface-raised: #f4f7fa;
-  --color-surface-muted: #e3eaf0;
-  --color-border-soft: #c2cfdb;
-  --color-border-strong: #a7b9ca;
-  --color-accent: #3d6280;
-  --color-accent-hover: #315069;
-  --color-accent-soft: #d6e3ee;
-  --color-ink: #1e3142;
-  --color-ink-muted: #4b5f71;
-  --color-ink-subtle: #647687;
+  /* Fresh, crisp Siang (Day) palette — default */
+  --color-canvas: #f2f6fc;
+  --color-canvas-soft: #e6eef9;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f7faff;
+  --color-surface-muted: #ecf2fb;
+  --color-header: #ffffff;
+  --color-border-soft: #d6e1f0;
+  --color-border-strong: #b6c7e0;
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-accent-soft: #dbeafe;
+  --color-accent-ink: #ffffff;
+  --color-ink: #0f172a;
+  --color-ink-muted: #3f5168;
+  --color-ink-subtle: #64748b;
+
+  /* Semantic feedback colors */
+  --color-danger-bg: #fef2f2;
+  --color-danger-hover: #fee2e2;
+  --color-danger-border: #fecaca;
+  --color-danger-ink: #b91c1c;
+  --color-success-bg: #ecfdf5;
+  --color-success-hover: #d1fae5;
+  --color-success-border: #a7f3d0;
+  --color-success-ink: #047857;
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --color-canvas: #0b1120;
+  --color-canvas-soft: #10192d;
+  --color-surface: #131c31;
+  --color-surface-raised: #1a2640;
+  --color-surface-muted: #162138;
+  --color-header: #0f172a;
+  --color-border-soft: #24324f;
+  --color-border-strong: #35476b;
+  --color-accent: #3b82f6;
+  --color-accent-hover: #60a5fa;
+  --color-accent-soft: #1c3258;
+  --color-accent-ink: #ffffff;
+  --color-ink: #f1f5f9;
+  --color-ink-muted: #b8c6db;
+  --color-ink-subtle: #8ea0ba;
+
+  --color-danger-bg: #2f1419;
+  --color-danger-hover: #3f1b22;
+  --color-danger-border: #6b2934;
+  --color-danger-ink: #fca5a5;
+  --color-success-bg: #0f2922;
+  --color-success-hover: #14362d;
+  --color-success-border: #1e5646;
+  --color-success-ink: #6ee7b7;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #d6e0e9;
-    color: #1e3142;
+    color-scheme: light;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     overflow-x: hidden;
-    background: linear-gradient(180deg, #d2dce6 0%, #dce4ec 45%, #e1e8ef 100%);
+    background: linear-gradient(180deg, var(--color-canvas) 0%, var(--color-canvas-soft) 100%);
     min-height: 100vh;
-    color: #1e3142;
+    color: var(--color-ink);
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 

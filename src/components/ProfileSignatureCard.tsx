@@ -533,7 +533,7 @@ export const ProfileSignatureCard: React.FC<ProfileSignatureCardProps> = ({
                             ? "Kanvas dinonaktifkan karena profil & tanda tangan sudah disimpan agar aman saat di-scroll."
                             : "Gunakan jari atau mouse untuk menandatangani di kotak berikut:"}
                         </p>
-                        <div className="relative border border-border-strong rounded-xl overflow-hidden bg-surface-raised shadow-inner">
+                        <div className="relative border border-border-strong rounded-xl overflow-hidden bg-white shadow-inner">
                           <canvas
                             ref={canvasRef}
                             width={320}
@@ -571,7 +571,7 @@ export const ProfileSignatureCard: React.FC<ProfileSignatureCardProps> = ({
                               type="button"
                               onClick={clearCanvas}
                               aria-label="Bersihkan Gambar"
-                              className="absolute bottom-2 right-2 min-w-[38px] min-h-[38px] flex items-center justify-center bg-[#f4e7e7] text-[#8c3d3d] rounded-xl hover:bg-[#edd7d7] border border-[#dfc2c2] transition-colors cursor-pointer"
+                              className="absolute bottom-2 right-2 min-w-[38px] min-h-[38px] flex items-center justify-center bg-danger-bg text-danger-ink rounded-xl hover:bg-danger-hover border border-danger-border transition-colors cursor-pointer"
                               title="Bersihkan Gambar"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -650,7 +650,7 @@ export const ProfileSignatureCard: React.FC<ProfileSignatureCardProps> = ({
                               type="button"
                               disabled={isSignatureLocked}
                               onClick={() => generateTypedSignature(3)}
-                              className="min-h-[40px] py-2 px-2 bg-[#e2ece7] text-[#284b3c] rounded-xl text-[11px] font-bold border border-[#c3d6cd] hover:bg-[#d5e4dc] transition-colors italic disabled:cursor-not-allowed cursor-pointer"
+                              className="min-h-[40px] py-2 px-2 bg-success-bg text-success-ink rounded-xl text-[11px] font-bold border border-success-border hover:bg-success-hover transition-colors italic disabled:cursor-not-allowed cursor-pointer"
                             >
                               Klasik
                             </button>
@@ -669,7 +669,7 @@ export const ProfileSignatureCard: React.FC<ProfileSignatureCardProps> = ({
                           <img 
                             src={localProfile.signatureData} 
                             alt="Signature Preview" 
-                            className="h-[44px] max-w-[160px] object-contain mt-1 block select-none bg-surface-muted/60 rounded-lg p-1"
+                            className="h-[44px] max-w-[160px] object-contain mt-1 block select-none bg-white border border-border-soft rounded-lg p-1"
                           />
                         </div>
                         {isSignatureLocked ? (
@@ -684,7 +684,7 @@ export const ProfileSignatureCard: React.FC<ProfileSignatureCardProps> = ({
                           <button
                             type="button"
                             onClick={() => setLocalProfile({ ...localProfile, signatureData: "" })}
-                            className="min-h-[40px] px-3 py-2 bg-[#f4e7e7] text-[#8c3d3d] rounded-xl hover:bg-[#edd7d7] border border-[#dfc2c2] transition-colors text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                            className="min-h-[40px] px-3 py-2 bg-danger-bg text-danger-ink rounded-xl hover:bg-danger-hover border border-danger-border transition-colors text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
                           >
                             <Trash2 className="w-3.5 h-3.5" /> Hapus
                           </button>
@@ -706,7 +706,7 @@ export const ProfileSignatureCard: React.FC<ProfileSignatureCardProps> = ({
                     <button
                       type="button"
                       onClick={handleDeleteProfile}
-                      className="min-h-[44px] px-4 py-2.5 bg-[#f4e7e7] text-[#8c3d3d] font-bold hover:bg-[#edd7d7] text-xs rounded-xl border border-[#dfc2c2] transition-colors cursor-pointer"
+                      className="min-h-[44px] px-4 py-2.5 bg-danger-bg text-danger-ink font-bold hover:bg-danger-hover text-xs rounded-xl border border-danger-border transition-colors cursor-pointer"
                     >
                       Hapus Simpanan
                     </button>
@@ -714,7 +714,7 @@ export const ProfileSignatureCard: React.FC<ProfileSignatureCardProps> = ({
                   <button
                     type="button"
                     onClick={handleSaveProfile}
-                    className="min-h-[48px] px-5 py-3 bg-accent text-[#f4f7fa] font-bold hover:bg-accent-hover text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                    className="min-h-[48px] px-5 py-3 bg-accent text-accent-ink font-bold hover:bg-accent-hover text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     Simpan Profil &amp; TTE
