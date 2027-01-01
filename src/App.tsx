@@ -446,7 +446,7 @@ export default function App() {
       if (!response.ok) {
         if (response.status === 404) {
           throw new Error(
-            "Layanan penyusun laporan AI (server) tidak ditemukan (404). Jika Anda membuka tautan pratinjau/berbagi lama, silakan muat ulang halaman atau buka dari alamat aplikasi terbaru."
+            "Endpoint server AI (/api/report/generate) tidak ditemukan (404). Jika deploy di Vercel, pastikan folder api/ dan vercel.json sudah di-push ke GitHub lalu redeploy."
           );
         }
         if (response.status === 413) {
