@@ -39,12 +39,8 @@ import { printReportDocument } from "./utils/printHelper";
 import { downloadDirectPdf } from "./utils/pdfGenerator";
 import { compressImageFile, formatFileSize, SAFE_TARGET_IMAGE_BYTES } from "./utils/imageCompressor";
 
-export const OFFICIAL_DASAR_TEXT = (hasSuratTugas?: boolean, pemberi?: string, nomor?: string, tanggal?: string, perihal?: string) => {
-  const base = `a. Undang-Undang Nomor 11 Tahun 2009 tentang Kesejahteraan Sosial.\nb. Peraturan Menteri Sosial Republik Indonesia Nomor 8 Tahun 2026 tentang Program Keluarga Harapan.\nc. Keputusan Direktur Jenderal Perlindungan dan Jaminan Sosial Nomor 20/3/HK.01/3/2025.`;
-  if (hasSuratTugas && nomor) {
-    return `${base}\nd. Surat Tugas ${pemberi || "Pimpinan"} Nomor ${nomor} tanggal ${tanggal || "-"} perihal ${perihal || "-"}.`;
-  }
-  return base;
+export const OFFICIAL_DASAR_TEXT = () => {
+  return `a. Undang-Undang Nomor 11 Tahun 2009 tentang Kesejahteraan Sosial.\nb. Peraturan Menteri Sosial Republik Indonesia Nomor 8 Tahun 2026 tentang Program Keluarga Harapan.\nc. Keputusan Direktur Jenderal Perlindungan dan Jaminan Sosial Nomor 20/3/HK.01/3/2025.`;
 };
 
 export default function App() {
@@ -462,22 +458,35 @@ export default function App() {
         throw new Error("Respons AI tidak lengkap. Silakan coba kembali.");
       }
 
-      const extracted = reportJson.extractedSuratTugas || {};
-      const resolvedNomor = inputs.suratTugasNomor?.trim() || extracted.nomor?.trim() || "";
-      const resolvedPemberi = inputs.suratTugasPemberi?.trim() || extracted.pemberi?.trim() || "";
-      const resolvedTanggal = inputs.suratTugasTanggal?.trim() || extracted.tanggal?.trim() || "";
-      const resolvedPerihal = inputs.suratTugasPerihal?.trim() || extracted.perihal?.trim() || "";
+      const hasUploadedSuratTugasFile = Boolean(inputs.suratTugasFile);
+      const sanitizeExtracted = (val: unknown): string => {
+        if (typeof val !== "string") return "";
+        const cleaned = val.trim();
+        if (!cleaned || cleaned === "-" || /^(tidak ada|kosong|none|null|n\/a)$/i.test(cleaned)) {
+          return "";
+        }
+        return cleaned;
+      };
 
-      const exactDasar = OFFICIAL_DASAR_TEXT(
-        Boolean(hasAnySuratTugas && resolvedNomor),
-        resolvedPemberi,
-        resolvedNomor,
-        resolvedTanggal,
-        resolvedPerihal
-      );
+      const extracted = hasUploadedSuratTugasFile && reportJson.extractedSuratTugas
+        ? {
+            nomor: sanitizeExtracted(reportJson.extractedSuratTugas.nomor),
+            pemberi: sanitizeExtracted(reportJson.extractedSuratTugas.pemberi),
+            tanggal: sanitizeExtracted(reportJson.extractedSuratTugas.tanggal),
+            perihal: sanitizeExtracted(reportJson.extractedSuratTugas.perihal),
+            ringkasanArahan: sanitizeExtracted(reportJson.extractedSuratTugas.ringkasanArahan),
+          }
+        : undefined;
 
-      // Update inputs with extracted Surat Tugas metadata for visibility
-      if (extracted.nomor || extracted.pemberi || extracted.tanggal || extracted.perihal) {
+      const resolvedNomor = inputs.suratTugasNomor?.trim() || extracted?.nomor || "";
+      const resolvedPemberi = inputs.suratTugasPemberi?.trim() || extracted?.pemberi || "";
+      const resolvedTanggal = inputs.suratTugasTanggal?.trim() || extracted?.tanggal || "";
+      const resolvedPerihal = inputs.suratTugasPerihal?.trim() || extracted?.perihal || "";
+
+      const exactDasar = OFFICIAL_DASAR_TEXT();
+
+      // Only auto-fill Surat Tugas metadata when an actual Surat Tugas file was uploaded
+      if (hasUploadedSuratTugasFile && extracted && (extracted.nomor || extracted.pemberi || extracted.tanggal || extracted.perihal)) {
         setInputs((prev) => ({
           ...prev,
           suratTugasNomor: prev.suratTugasNomor || extracted.nomor || "",

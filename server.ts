@@ -299,7 +299,7 @@ RINCIAN PENYUSUNAN SETIAP BAGIAN:
   * 1. Umum: 2-3 paragraf (maksimal 3 paragraf) narasi mengalir mengenai latar belakang penugasan, relevansinya dengan mandat Kementerian Sosial / PKH${hasAttachedDoc || hasManualSuratTugas ? " serta Surat Tugas yang diterbitkan" : ""}, dan peran aktif petugas di lapangan.
   * 2. Maksud dan Tujuan: 2 paragraf (maksimal 3 paragraf) narasi mengalir yang memaparkan maksud pelaksanaan tugas dan target konkret yang hendak dicapai sesuai RHK dan Surat Tugas.
   * 3. Ruang Lingkup: 2 paragraf (maksimal 3 paragraf) narasi mengalir yang merinci cakupan wilayah ("${tempatPelaksanaan}"), sasaran/pihak terlibat ("${pihakTerlibat}"), substansi penugasan, dan waktu pelaksanaan ("${waktuPelaksanaan}").
-  * 4. Dasar: Wajib berisi rujukan hukum berikut secara persis (tambahkan poin d hanya jika nomor/info Surat Tugas tersedia atau terbaca dari lampiran):
+  * 4. Dasar: Wajib berisi HANYA tiga rujukan hukum berikut secara persis (JANGAN menambahkan poin d atau mencantumkan Surat Tugas pada bagian Dasar):
 a. Undang-Undang Nomor 11 Tahun 2009 tentang Kesejahteraan Sosial.
 b. Peraturan Menteri Sosial Republik Indonesia Nomor 8 Tahun 2026 tentang Program Keluarga Harapan.
 c. Keputusan Direktur Jenderal Perlindungan dan Jaminan Sosial Nomor 20/3/HK.01/3/2025.
@@ -417,6 +417,15 @@ Keluarkan HANYA JSON valid sesuai skema yang ditentukan.
       reportJson.pendahuluan.umum = capParagraphs(reportJson.pendahuluan.umum, 3);
       reportJson.pendahuluan.maksudDanTujuan = capParagraphs(reportJson.pendahuluan.maksudDanTujuan, 3);
       reportJson.pendahuluan.ruangLingkup = capParagraphs(reportJson.pendahuluan.ruangLingkup, 3);
+    }
+    if (!validatedAttachment) {
+      reportJson.extractedSuratTugas = {
+        nomor: "",
+        pemberi: "",
+        tanggal: "",
+        perihal: "",
+        ringkasanArahan: "",
+      };
     }
     res.json(reportJson);
   } catch (error: any) {
